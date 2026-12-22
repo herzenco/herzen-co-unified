@@ -130,7 +130,21 @@ let resourceReadCompleted = false;
 const reachedScrollThresholds = new Set();
 const reachedActiveTimeThresholds = new Set();
 
+const sharedMetricEvents = new Set(["page_viewed", "page_engagement_completed", "lead_cta_clicked", "inquiry_submitted"]);
+let sharedPageviewSent = false;
+const trackSharedMetric = (event, properties = {}) => {
+  if (!sharedMetricEvents.has(event) || !readPrivacyPreferences()?.analytics) return;
+  if (event === "page_viewed" && sharedPageviewSent) return;
+  if (event === "page_viewed") sharedPageviewSent = true;
+  const payload = { eventId: crypto.randomUUID(), event, pagePath: window.location.pathname,
+    ...(event === "page_engagement_completed" ? { activeSeconds: Math.min(86400, Math.max(0, Math.round(properties.active_seconds || 0))) } : {}) };
+  const body = JSON.stringify(payload);
+  if (navigator.sendBeacon?.("/api/metrics", new Blob([body], { type: "application/json" }))) return;
+  void fetch("/api/metrics", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true }).catch(() => {});
+};
+
 const trackMixpanel = (eventName, properties = {}, options) => {
+  trackSharedMetric(eventName, properties);
   if (!mixpanelReady) return;
   window.mixpanel.track(eventName, properties, options);
 };
@@ -261,6 +275,7 @@ const activateConsentedServices = (preferences) => {
   if (preferences.analytics) {
     initializeMixpanel().catch(() => console.warn("[Mixpanel] Failed to load analytics."));
     loadVercelAnalytics();
+    trackSharedMetric("page_viewed");
   }
   if (preferences.advertising) {
     loadGoogleTracking().catch(() => console.warn("[Google] Failed to load consented tags."));
@@ -281,7 +296,7 @@ const createPrivacyControls = () => {
     </div>
     <div class="privacy-panel__categories" hidden>
       <label><input type="checkbox" checked disabled> Strictly necessary <span>Required for security and saving your choice.</span></label>
-      <label><input type="checkbox" data-privacy-analytics> Analytics <span>Mixpanel and Vercel Web Analytics.</span></label>
+      <label><input type="checkbox" data-privacy-analytics> Analytics <span>First-party metrics, Mixpanel, and Vercel Web Analytics.</span></label>
       <label><input type="checkbox" data-privacy-advertising> Advertising <span>Google Tag Manager and Google Ads.</span></label>
     </div>
     <div class="privacy-panel__actions">

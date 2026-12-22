@@ -53,3 +53,12 @@ Global properties registered at initialization:
 - Do not create dynamic event names.
 - Update this file whenever an event or property is added or changed.
 - Verify new events in the Mixpanel Development project’s Live View and Reports before production.
+
+## Shared V3 metrics
+
+After analytics consent, `assets/js/main.js` mirrors `page_viewed`, `page_engagement_completed`,
+`lead_cta_clicked`, and `inquiry_submitted` to `/api/metrics`. The website forwards only a random
+per-event UUID, event name, pathname, and bounded active seconds to the content server.
+No visitor IDs, IP addresses, queries, form fields, or referrers are stored in V3 metrics.
+The content server aggregates UTC daily counts in the shared V3 database; existing Mixpanel
+tracking remains installed. Preview deployments do not contribute production metrics.
