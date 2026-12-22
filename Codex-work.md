@@ -1,3 +1,9 @@
+> Current tracking update: Mixpanel has been removed from the website, build configuration,
+> consent interface, and current privacy disclosure. Analytics now uses first-party shared V3
+> metrics and consented Vercel Web Analytics. Google advertising tags remain separately consented.
+> Mixpanel descriptions and ingestion proposals below are historical and must not be implemented
+> without new owner approval. Existing historical provider data has not been deleted.
+
 # Codex Work Log
 
 > Last updated: 2026-09-02 | Session #2 | Agent: Codex
