@@ -168,6 +168,32 @@ export async function fetchPublishedContent({ apiUrl, token, fetchImpl = fetch }
   return normalizePublishedItems(await response.json());
 }
 
+export async function fetchSharedPublishedContent({
+  apiUrl = process.env.SUPABASE_URL, key = process.env.SUPABASE_PUBLISHABLE_KEY, fetchImpl = fetch,
+} = {}) {
+  if (apiUrl !== "https://cdxrdjtzmjprjabltkjw.supabase.co" || !key) {
+    throw new Error("Shared V3 published-feed configuration is missing or invalid");
+  }
+  const rows = [];
+  for (let offset = 0; ; offset += 500) {
+    const endpoint = new URL(`${apiUrl}/rest/v1/published_content_feed`);
+    endpoint.search = new URLSearchParams({ select: "*", property_slug: "eq.herzenco", type: "eq.article", visible: "eq.true", order: "published_at.desc,id.asc", offset: String(offset), limit: "500" }).toString();
+    const response = await fetchImpl(endpoint, { headers: { apikey: key }, signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error(`Shared V3 published-feed request failed (${response.status})`);
+    const page = await response.json();
+    if (!Array.isArray(page)) throw new Error("Shared V3 published-feed response must be an array");
+    rows.push(...page);
+    if (page.length < 500) break;
+  }
+  return normalizePublishedItems(rows.map((row) => ({
+    id: row.id, property: row.property_slug, status: "published", slug: row.slug, title: row.title,
+    body: row.body_mdx, excerpt: row.excerpt, seo_title: row.meta_title, meta_description: row.meta_description,
+    published_at: row.published_at, updated_at: row.updated_at, revision: row.revision,
+    revision_digest: row.revision_digest, hero_image: { url: row.hero_image_url, alt: row.json_ld?.heroImageAlt },
+    final_url: `${SITE_URL}/resources/${row.slug}/`, author: row.author_name || "Herzen Co.",
+  })));
+}
+
 async function previousSlugs(rootDir) {
   try { return JSON.parse(await fs.readFile(path.join(rootDir, MANIFEST), "utf8")).slugs || []; } catch { return []; }
 }
@@ -245,12 +271,15 @@ async function committedArticlesExist(rootDir, slugs) {
 
 async function runContentSyncCli() {
   try {
-    if (contentSyncMode() === "skip_preview") {
+    const mode = process.env.SUPABASE_URL || process.env.SUPABASE_PUBLISHABLE_KEY
+      ? "shared_database" : contentSyncMode();
+    if (mode === "skip_preview") {
       console.log("Skipped authenticated OCC content pull for credential-free Preview build.");
       return;
     }
-    const items = await syncContent();
-    console.log(`Generated ${items.length} OCC resource article(s).`);
+    const items = mode === "shared_database" ? await fetchSharedPublishedContent() : await syncContent();
+    if (mode === "shared_database") await generateContent({ items });
+    console.log(`Generated ${items.length} resource article(s) from ${mode === "shared_database" ? "shared V3" : "OCC"}.`);
   } catch (error) {
     const rootDir = process.cwd();
     const slugs = await previousSlugs(rootDir);
