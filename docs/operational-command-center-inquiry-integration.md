@@ -228,7 +228,7 @@ The on-site form should:
 - Provide `hello@herzenco.co` as a fallback contact method only when submission fails.
 - Remain functional when the visitor declines analytics consent.
 
-Mixpanel may record `inquiry_started`, `inquiry_submitted`, or a submission-failure event only after analytics consent. These events must not contain the visitor's name, email, or project context.
+First-party metrics may record `inquiry_submitted` only after analytics consent and confirmed API success. Metrics must not contain the visitor's name, email, or project context. Mixpanel is no longer installed.
 
 ## CTA routing
 
